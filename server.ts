@@ -1,3 +1,4 @@
+import { transcribeRoutes } from "./src/server/routes/transcribe";
 import express, { Request, Response } from "express";
 import path from "path";
 import fs from "fs";
