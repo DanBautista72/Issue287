@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { httpAssistant, NO_PUDE_VER } from '../core/assistant/AssistantPort';
 import { AppLanguage, ScreenView, PendingOfflineLot, ArtisanVisibilityLevel, InformedConsentRecord } from '../types';
 import { startAudioRecording, LiveRecorderSession } from '../utils/audioRecorder';
 import { getProductProfile, ProductProfile, sanitizeProductName } from '../utils/productUtils';
@@ -134,7 +135,7 @@ export const RegisterCoffeeLotScreen: React.FC<RegisterCoffeeLotScreenProps> = (
     detectedCategory?: string;
     detectedItem?: string;
     estado: string;
-    calidadScore: number;
+    calidadScore: number | null;
     humedadEstimada: string;
     defectosDetectados: string;
     recomendacion: string;
@@ -168,7 +169,7 @@ export const RegisterCoffeeLotScreen: React.FC<RegisterCoffeeLotScreenProps> = (
         : `Muestra verificada de ${profile.displayName}. Estado: ${aiDiagnosis.estado}. Resultado: ${
             aiDiagnosis.humedadEstimada
           }. Sanidad y pureza: ${aiDiagnosis.defectosDetectados}. Calificación comunal: ${
-            aiDiagnosis.calidadScore
+            aiDiagnosis.calidadScore ?? 'sin dato'
           } sobre 100. Recomendación: ${aiDiagnosis.recomendacion}`)
     : profile.assistiveGuideText;
 
@@ -310,17 +311,17 @@ export const RegisterCoffeeLotScreen: React.FC<RegisterCoffeeLotScreenProps> = (
         }
       }
 
-      const res = await fetch('/api/analyze-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: base64Data,
-          mimeType: 'image/jpeg',
-          prompt: `Verifica cuidadosamente el contenido de la fotografía en el contexto de registro comunitario de ${profile.displayName}. Identifica si la imagen corresponde a ${profile.displayName} o a otro producto distinto (como café, miel, pulque, maguey, maíz, etc.).`,
-        }),
+      const data = await httpAssistant.analyzeImage({
+        imageBase64: base64Data,
+        mimeType: 'image/jpeg',
+        prompt: `Verifica cuidadosamente el contenido de la fotografía en el contexto de registro comunitario de ${profile.displayName}. Identifica si la imagen corresponde a ${profile.displayName} o a otro producto distinto.`,
       });
+      if (data.source === 'simulated') {
+        setAiDiagnosis(null);
+        setPhotoSuccessToast(data.analysis);
+        return;
+      }
 
-      const data = await res.json();
       const detectedCat = (data.detectedCategory || '').toLowerCase();
       const isMismatch =
         (!isCoffee && data.isCoffee === true && !detectedCat.includes(profile.key)) ||
@@ -333,58 +334,16 @@ export const RegisterCoffeeLotScreen: React.FC<RegisterCoffeeLotScreenProps> = (
         isCoffee: data.isCoffee !== false,
         detectedCategory: data.detectedCategory || profile.key,
         detectedItem: data.detectedItem || (isMismatch ? `Producto distinto a ${profile.displayName}` : profile.displayName),
-        estado: data.estado || profile.defaultAiDiagnosis.estado,
-        calidadScore: data.calidadScore || profile.defaultAiDiagnosis.calidadScore,
-        humedadEstimada: data.humedadEstimada || profile.defaultAiDiagnosis.humedadEstimada,
-        defectosDetectados: data.defectosDetectados || profile.defaultAiDiagnosis.defectosDetectados,
-        recomendacion: data.recomendacion || profile.defaultAiDiagnosis.recomendacion,
-        analysis: data.analysis || profile.defaultAiDiagnosis.analysis,
+        estado: data.estado || 'Sin dato',
+        calidadScore: data.calidadScore ?? null,
+        humedadEstimada: data.humedadEstimada || 'Sin dato',
+        defectosDetectados: data.defectosDetectados || 'Sin dato',
+        recomendacion: data.recomendacion || 'Sin dato',
+        analysis: data.analysis,
       });
-    } catch (err) {
-      console.warn('Fallo análisis IA de visión, usando diagnóstico agroecológico de respaldo:', err);
-      const isHoneyControlUrl = activePhoto.includes('AB6AXuA8ZBROS9VsAw7NHM5L1DmOrsjS5_bgY5WUAX2CWi4t5af2aINWReGNta7MhraFl1vMglwJfhe52szbMFK3zJCSVdtzGS8Wxk4FAPcGg0ryh6r5SO--xklxpgEP7fXFnRFHhG28vL6IwUl3qW6cFysfAyubAB0o5lspYGGWJSMCYFqxBvweNm6W2qlz6HlxvvKjRiSwLsfBYXxK7Cv3WSoPy77qwwVCiEOx_s0cTXnQKPYnYNHr48piLg');
-      const isCoffeeControlUrl = activePhoto.includes('AB6AXuDVqal830zp_JFXZ3K1_Rr7bbte3jwc_lJwXPf-TxcAcEg2raHlxCK89btRwH4uwzhF2fLfO_VmIZsA4gTepWeTnnrV6vLEcToMhwFBkbarbh5uwCol3bpetHUY8kzwnxJxVdtmqGOZThqZnec77V9oKnLql4l29d8XAJan9Acm66pPUlaO6eAOQymtE0KneK_qV0L0sOeux4_wReZWm6lmbXiAdjKdpv5FSyJqzx_42kMz_U4T3L2q_g');
-
-      if (!isCoffee && isCoffeeControlUrl) {
-        setAiDiagnosis({
-          matchesSelectedProduct: false,
-          isCoffee: true,
-          detectedCategory: 'cafe',
-          detectedItem: 'Café Pergamino Seco (Muestra de Café)',
-          estado: `No corresponde a ${profile.displayName} (Muestra de Café)`,
-          calidadScore: 92,
-          humedadEstimada: '11.4% (Pergamino)',
-          defectosDetectados: 'Muestra de café, no de ' + profile.displayName,
-          recomendacion: `Esta muestra corresponde a café. Como está registrando ${profile.displayName}, por favor tome foto de su muestra correspondiente.`,
-          analysis: `⚠️ Observación del Instituto Tecnológico de Tlaxiaco:\n\n• La fotografía seleccionada corresponde a granos de café pergamino.\n• El registro actual es para "${profile.displayName}".\n• Por favor seleccione o capture una muestra de ${profile.displayName} para completar el registro.`,
-        });
-      } else if (!isHoney && isHoneyControlUrl) {
-        setAiDiagnosis({
-          matchesSelectedProduct: false,
-          isCoffee: false,
-          detectedCategory: 'miel',
-          detectedItem: 'Miel Virgen de Abeja (Producto Apícola)',
-          estado: `No corresponde a ${profile.displayName} (Muestra de Miel)`,
-          calidadScore: 96,
-          humedadEstimada: '18% (Miel)',
-          defectosDetectados: 'Muestra apícola, no de ' + profile.displayName,
-          recomendacion: `Esta muestra corresponde a miel de abeja. Para registrar ${profile.displayName}, por favor suba su foto correspondiente.`,
-          analysis: `🍯 Diagnóstico del Tecnológico de Tlaxiaco:\n\n• La fotografía analizada corresponde a un frasco de MIEL PURA de abeja y NO a ${profile.displayName}.\n• Por favor tome foto a su ${profile.displayName} para continuar.`,
-        });
-      } else {
-        setAiDiagnosis({
-          matchesSelectedProduct: true,
-          isCoffee: isCoffee,
-          detectedCategory: profile.key,
-          detectedItem: profile.displayName,
-          estado: profile.defaultAiDiagnosis.estado,
-          calidadScore: profile.defaultAiDiagnosis.calidadScore,
-          humedadEstimada: profile.defaultAiDiagnosis.humedadEstimada,
-          defectosDetectados: profile.defaultAiDiagnosis.defectosDetectados,
-          recomendacion: profile.defaultAiDiagnosis.recomendacion,
-          analysis: profile.defaultAiDiagnosis.analysis,
-        });
-      }
+    } catch {
+      setAiDiagnosis(null);
+      setPhotoSuccessToast(NO_PUDE_VER);
     } finally {
       setIsAnalyzingAI(false);
     }
@@ -1151,7 +1110,7 @@ export const RegisterCoffeeLotScreen: React.FC<RegisterCoffeeLotScreenProps> = (
                   </span>
                 ) : (
                   <span className="bg-emerald-100 text-emerald-900 font-extrabold px-2.5 py-1 rounded-lg border border-emerald-300 text-[13px]">
-                    {aiDiagnosis.calidadScore} / 100
+                    {aiDiagnosis.calidadScore ?? 'Sin dato'} / 100
                   </span>
                 )}
               </div>

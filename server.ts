@@ -754,187 +754,11 @@ app.post("/api/analyze-image", async (req: Request, res: Response) => {
     // Clean base64 prefix if present (e.g. data:image/jpeg;base64,...)
     const cleanBase64 = imageBase64.replace(/^data:image\/[a-z]+;base64,/, "");
 
-    // Detect if the base64 or prompt indicates pulque, honey, corn, crafts, or other items
+    if (process.env.AI_PROVIDER === "simulated") {
+      return res.json({ analysis: "Ejemplo simulado: no se analizó la foto.", source: "simulated" });
+    }
     if (!ai) {
-      const pLower = (prompt || "").toLowerCase();
-      const isPulqueCandidate =
-        pLower.includes("pulque") ||
-        pLower.includes("aguamiel") ||
-        pLower.includes("tinacal") ||
-        pLower.includes("maguey");
-      if (isPulqueCandidate) {
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "pulque",
-          detectedItem: "Pulque Tradicional de Maguey Mixteco",
-          estado: "Pulque 100% Puro de Tinacal (Fermentación Natural)",
-          calidadScore: 97,
-          humedadEstimada: "Fermentación Óptima",
-          defectosDetectados: "Cero adulterantes, libre de azúcar añadida",
-          recomendacion:
-            "Lote de pulque aprobado. Proceder con el registro del lote y su Pasaporte Digital para venta comunitaria directa.",
-          analysis:
-            "🏺 Diagnóstico del Tecnológico de Tlaxiaco:\n\n• La fotografía corresponde a PULQUE BLANCO TRADICIONAL elaborado con aguamiel de maguey mixteco.\n• Se aprecia consistencia idónea, color blanco lechoso uniforme y aroma fresco de fermentación natural en tinacal.\n• Producto conforme para comercialización comunitaria a precio justo sin intermediarios.",
-          cardType: "lote_registro",
-          agent: "🏺 Tradición y Pulque Comunitario",
-          isSimulated: true,
-        });
-      }
-
-      const isHoneyCandidate = pLower.includes("miel") || cleanBase64.length < 50;
-      if (isHoneyCandidate) {
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "miel",
-          detectedItem: "Miel Virgen de Abeja / Producto Apícola",
-          estado: "No es Café (Miel / Derivado Apícola)",
-          calidadScore: 96,
-          humedadEstimada: "18.2% (Norma Apícola de Miel)",
-          defectosDetectados: "Muestra cristalina, sin adulteración ni separación de fases",
-          recomendacion:
-            "Esta foto corresponde a Miel y no a café. Para comercializarla en la Mixteca, dirígete a la Vitrina Comunitaria o al módulo apícola del Tec de Tlaxiaco.",
-          analysis:
-            "🍯 Observación del Tecnológico de Tlaxiaco:\n\n• La imagen analizada NO corresponde a granos de café ni cereza cafetalera.\n• Se identifica como Miel pura o derivado apícola de la Mixteca Alta.\n• Para registrar un lote de café, por favor toma una foto de grano verde pergamino, cereza o grano tostado.",
-          cardType: "producto_vitrina",
-          agent: "🍯 Módulo Apícola Comunitario",
-          isSimulated: true,
-        });
-      }
-
-      // Check for Cheese / Dairy
-      if (pLower.includes("queso") || pLower.includes("quesillo") || pLower.includes("lacteo") || pLower.includes("cuajada")) {
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "queso",
-          detectedItem: "Queso Artesanal de la Mixteca",
-          estado: "Lácteo Artesanal Fresco de Primera Calidad",
-          calidadScore: 97,
-          humedadEstimada: "Punto Óptimo de Cuajada y Salmuera",
-          defectosDetectados: "0% adulterantes químicos, leche pura de ordeña comunal",
-          recomendacion: "Lote de queso artesanal aprobado para comercialización y distribución comunitaria directa.",
-          analysis: "🧀 Dictamen de Calidad Alimentaria (Tec de Tlaxiaco):\n\n• Muestra evaluada correspondiente a QUESO ARTESANAL / TRADICIONAL de la región Mixteca.\n• Textura homogénea, aroma lácteo fresco y elaboración con leche entera sin sueros añadidos ni conservadores artificiales.\n• Apto para registro en la red comunitaria con Pasaporte Digital inmutable.",
-          cardType: "lote_registro",
-          agent: "🧀 Lácteos y Quesería Campesina TecNM",
-          isSimulated: true,
-        });
-      }
-
-      // Check for Avocado
-      if (pLower.includes("aguacate") || pLower.includes("palta")) {
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "aguacate",
-          detectedItem: "Aguacate Hass Criollo de Altura",
-          estado: "Fruto en Madurez Fisiológica Óptima",
-          calidadScore: 95,
-          humedadEstimada: "Materia Seca Óptima (>21%)",
-          defectosDetectados: "0% plagas cuarentenarias, piel sana",
-          recomendacion: "Lote aprobado para venta directa y canastas comunitarias.",
-          analysis: "🥑 Dictamen de Sanidad Vegetal (Tec de Tlaxiaco):\n\n• Frutos cosechados en huertos de altura de la Mixteca.\n• Excelente calibre y sin daños mecánicos.",
-          cardType: "lote_registro",
-          agent: "🥑 Fruticultura y Huertos TecNM",
-          isSimulated: true,
-        });
-      }
-
-      // Check for Chapulines / Insectos Comestibles Ancestrales
-      if (
-        pLower.includes("chapulin") ||
-        pLower.includes("chapulines") ||
-        pLower.includes("chicatana") ||
-        pLower.includes("chicatanas") ||
-        pLower.includes("gusano") ||
-        pLower.includes("chinicuil")
-      ) {
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "chapulines",
-          detectedItem: "Chapulines Tostados al Comal de Oaxaca",
-          estado: "Chapulín de Milpa en Óptimo Punto de Tueste",
-          calidadScore: 98,
-          humedadEstimada: "Tostado seco crujiente (< 4% humedad)",
-          defectosDetectados: "0% impurezas, selección manual limpia y sazón tradicional",
-          recomendacion:
-            "Lote de chapulines aprobado. Proceder con el registro del lote y su Pasaporte Digital para venta comunitaria directa.",
-          analysis:
-            "🦗 Dictamen Gastronómico y Sanitario (Tec de Tlaxiaco):\n\n• Muestra evaluada correspondiente a CHAPULINES TOSTADOS TRADICIONALES de Oaxaca.\n• Coloración dorada-rojiza homogénea, libre de tierra o tallos de milpa, sazonado al comal con ajo criollo, sal marina y limón.\n• Apto para registro en la red comunitaria con Pasaporte Digital inmutable.",
-          cardType: "lote_registro",
-          agent: "🦗 Insectos Ancestrales de Oaxaca",
-          isSimulated: true,
-        });
-      }
-
-      // Check for Mole Oaxaqueño
-      if (
-        pLower.includes("mole") ||
-        pLower.includes("coloradito") ||
-        pLower.includes("chichilo") ||
-        pLower.includes("manchamanteles")
-      ) {
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "mole",
-          detectedItem: "Mole Negro Auténtico Oaxaqueño",
-          estado: "Pasta Tradicional de Mole Negro en Metate",
-          calidadScore: 97,
-          humedadEstimada: "Pasta homogénea y brillante",
-          defectosDetectados: "0% conservadores químicos, ingredientes 100% nativos",
-          recomendacion:
-            "Lote de pasta de mole aprobado. Listo para Pasaporte Digital y venta directa.",
-          analysis:
-            "🍲 Dictamen Culinario (Tec de Tlaxiaco):\n\n• Muestra de pasta de mole negro con chilhuacle, cacao criollo, pasas y especias de la Mixteca.\n• Excelente aroma ahumado tradicional y molienda uniforme.",
-          cardType: "lote_registro",
-          agent: "🍲 Moles Tradicionales de Oaxaca",
-          isSimulated: true,
-        });
-      }
-
-      // Check for Cacao / Chocolate
-      if (pLower.includes("cacao") || pLower.includes("chocolate")) {
-        const isChoc = pLower.includes("chocolate");
-        return res.json({
-          isCoffee: false,
-          detectedCategory: "cacao",
-          detectedItem: isChoc ? "Chocolate Artesanal Criollo de la Mixteca" : "Semilla de Cacao Criollo Nativo",
-          estado: isChoc ? "Chocolate de Metate Tradicional Conforme" : "Cacao Fermentado y Secado al Sol",
-          calidadScore: 97,
-          humedadEstimada: isChoc ? "Consistencia y pasta homogénea" : "7.2% Humedad",
-          defectosDetectados: "0% adulterantes, 100% puro cacao criollo de Oaxaca",
-          recomendacion: "Aprobado para Pasaporte Digital y venta comunitaria directa de chocolate tradicional.",
-          analysis: "🍫 Dictamen Agroindustrial y de Calidad (Tec de Tlaxiaco):\n\n• Muestra evaluada correspondiente a CHOCOLATE ARTESANAL / CACAO CRIOLLO de la Mixteca Oaxaqueña.\n• Molienda tradicional en metate con canela y cacao criollo, sin grasas vegetales ajenas ni sustitutos.\n• Apto para registro en la red comunitaria con Pasaporte Digital inmutable.",
-          cardType: "lote_registro",
-          agent: "🍫 Cacao y Tradición Mixteca",
-          isSimulated: true,
-        });
-      }
-
-      return res.json({
-        isCoffee: true,
-        detectedCategory: "cafe",
-        detectedItem: "Café Pergamino Seco de Altura",
-        analysis:
-          "🌿 Análisis Físico y Normativo NMX-F-083 (Tec de Tlaxiaco):\n\n• Humedad estimada en pergamino seco: 11.4% (Cumple rango estricto de 10.0% a 12.0%).\n• Defectos físicos visibles en muestra: < 1.2% (Clasificación Grado Especialidad / Exportación).\n• Sanidad vegetal: 0% presencia de broca viva (Hypothenemus hampei) ni granos fermentados/agrios.\n• Certificación de Altitud: Compatible con Estricta Altura (NOM-255-SCFI-2018).",
-        estado: "Excelente (Conforme NMX-F-083)",
-        humedadEstimada: "11.4%",
-        defectosDetectados: "0% broca, < 1.2% defectos totales",
-        calidadScore: 94,
-        nomEvaluation: {
-          standard: "NMX-F-083-COFOCAFE / NOM-255-SCFI",
-          humidity: "11.4%",
-          humidityCompliant: true,
-          defectPercentage: 1.1,
-          defectClassification: "Grado Especialidad / Exportación",
-          altitudeMeters: 1650,
-          strictAltitude: true,
-          botanicalPurity: "100% Typica Pluma Nativo",
-          agroecologicalFreePesticides: true,
-          complianceStatus: "Aprobado para Sello Stellar Inmutable",
-        },
-        recomendacion: "Lote conforme a norma de referencia. Proceder al sellado criptográfico en Stellar Testnet.",
-        cardType: "dictamen_stellar",
-        agent: "🌿 Asesoría Agronómica TecNM",
-        isSimulated: true,
-      });
+      return res.status(503).json({ error: "No pude analizar la foto.", code: "AI_NOT_CONFIGURED" });
     }
 
     const visionPrompt = `Actúa como el Agente Agrónomo e Investigador de Calidad del Instituto Tecnológico de Tlaxiaco (Mixteca Alta de Oaxaca).
@@ -1012,22 +836,8 @@ Si la imagen no permite estimar un valor con honestidad, usa null. No inventes c
     });
 
     const responseText = response.text || "{}";
-    let parsed: any = {};
-    try {
-      parsed = JSON.parse(responseText);
-    } catch {
-      parsed = {
-        isCoffee: true,
-        detectedCategory: "cafe",
-        detectedItem: "Café de campo",
-        estado: "Analizado con éxito",
-        calidadScore: 90,
-        humedadEstimada: "11.4%",
-        defectosDetectados: "Sin defectos críticos",
-        recomendacion: "Lote apto para seguimiento técnico",
-        analysis: responseText,
-      };
-    }
+    const parsed: any = JSON.parse(responseText);
+    if (!parsed.analysis) throw new Error("Respuesta sin análisis");
 
     const isCoffee = typeof parsed.isCoffee === "boolean" ? parsed.isCoffee : !parsed.estado?.toLowerCase().includes("miel");
     const isHoney = parsed.detectedCategory === "miel" || parsed.detectedItem?.toLowerCase().includes("miel") || parsed.estado?.toLowerCase().includes("miel");
@@ -1035,44 +845,20 @@ Si la imagen no permite estimar un valor con honestidad, usa null. No inventes c
     return res.json({
       disclaimer: "Estimación generada por IA a partir de una foto. No es una certificación ni un dictamen de laboratorio.",
       isCoffee: !isHoney && isCoffee,
-      detectedCategory: isHoney ? "miel" : (parsed.detectedCategory || (isCoffee ? "cafe" : "otro")),
-      detectedItem: parsed.detectedItem || (isHoney ? "Miel Virgen de la Mixteca" : (isCoffee ? "Café de Especialidad" : "Producto de Campo")),
-      analysis: parsed.analysis || "Análisis completado con éxito por el Tec de Tlaxiaco.",
-      estado: parsed.estado || (isHoney ? "Miel Pura Silvestre" : "Conforme NMX-F-083 (Calidad Especialidad)"),
-      calidadScore: typeof parsed.calidadScore === "number" ? parsed.calidadScore : 92,
-      humedadEstimada: parsed.humedadEstimada || (isHoney ? "18% (Rango apícola)" : "11.4%"),
-      defectosDetectados: parsed.defectosDetectados || (isHoney ? "Muestra limpia, sin impurezas" : "Sin defectos críticos"),
-      nomEvaluation: parsed.nomEvaluation || {
-        standard: "NMX-F-083 / NOM-255-SCFI",
-        humidity: parsed.humedadEstimada || "11.4%",
-        humidityCompliant: true,
-        defectPercentage: 1.2,
-        defectClassification: "Grado Especialidad / Exportación",
-        altitudeMeters: 1650,
-        strictAltitude: true,
-        botanicalPurity: "100% Nativa Typica Pluma",
-        agroecologicalFreePesticides: true,
-        complianceStatus: "Conforme a norma de referencia",
-      },
-      recomendacion: parsed.recomendacion || (isHoney ? "Producto excelente para la Vitrina Comunitaria de Miel del Tec." : "Proceder al registro del lote y sellado en Stellar."),
-      cardType: isHoney ? "producto_vitrina" : (isCoffee ? "dictamen_stellar" : "trazabilidad_pasaporte"),
-      agent: isHoney ? "🍯 Módulo Apícola Comunitario" : "🌿 Asesoría Agronómica TecNM",
-      isRealAI: true,
+      detectedCategory: isHoney ? "miel" : (parsed.detectedCategory || "otro"),
+      detectedItem: parsed.detectedItem || null,
+      analysis: parsed.analysis,
+      estado: parsed.estado || null,
+      calidadScore: typeof parsed.calidadScore === "number" ? parsed.calidadScore : null,
+      humedadEstimada: parsed.humedadEstimada || null,
+      defectosDetectados: parsed.defectosDetectados || null,
+      recomendacion: parsed.recomendacion || null,
+      agent: "Asistente Yucu",
+      source: "gemini",
     });
-  } catch (error: any) {
-    console.error("Error en /api/analyze-image:", error);
-    return res.status(500).json({
-      analysis:
-        "🌿 Diagnóstico de Campo (Respaldo Local Tec):\n• Muestra recibida en alta resolución.\n• Estado general: Fitosanitario apto para acopio comunitario en Tlaxiaco.\n• Recomendación: Continuar el secado solar en zarandas y registrar peso de entrega.",
-      estado: "Fitosanitario Apto (11.4% Humedad)",
-      calidadScore: 91,
-      humedadEstimada: "11.4%",
-      defectosDetectados: "0% broca, pergamino limpio",
-      recomendacion: "Lote listo para entrega y registro comunal.",
-      cardType: "dictamen_stellar",
-      agent: "🌿 Asesoría Agronómica TecNM",
-      error: error?.message,
-    });
+  } catch {
+    console.warn("Fallo en /api/analyze-image");
+    return res.status(503).json({ error: "No pude analizar la foto.", code: "AI_FAILED" });
   }
 });
 

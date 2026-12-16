@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { httpAssistant, NO_PUDE_VER } from '../core/assistant/AssistantPort';
 import { PROTOCOL_FEES } from '../config/protocolFees';
 import { ScreenView, BotCardData, BotCardType, DigitalPassportLot, OrderReceipt } from '../types';
 import { BotCardView } from './BotCardView';
@@ -917,42 +918,22 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
     setIsBotTyping(true);
     setTypingAgent('🌿 Agente Agrónomo IA (Analizando imagen...)');
 
+    let texto = NO_PUDE_VER;
     try {
-      const res = await fetch('/api/analyze-image', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: photoBase64,
-          mimeType: 'image/jpeg',
-          prompt: `Analiza esta fotografía tomada desde la aplicación ("${sourceLabel}"). Evalúa la calidad del grano de café o muestra agrícola, nivel de maduración, humedad visual o sanidad agronómica y emite tu recomendación técnica para el productor de la Mixteca de Tlaxiaco.`
-        })
+      const data = await httpAssistant.analyzeImage({
+        imageBase64: photoBase64,
+        mimeType: 'image/jpeg',
+        prompt: `Describe solo lo que se ve en esta fotografía ("${sourceLabel}").`,
       });
-
-      const data = await res.json();
-      setIsBotTyping(false);
-
-      const botMsg: MessageItem = {
-        id: `bot-vision-${Date.now()}`,
-        sender: 'bot',
-        agentTag: data.agent || '🌿 Agente Agrónomo IA (Visión Gemini)',
-        text: data.analysis || 'Muestra de campo analizada con éxito.',
-        time: 'Ahora',
-        card: { type: (data.cardType as BotCardType) || 'dictamen_stellar' }
-      };
-      setAssistantMessages((prev) => [...prev, botMsg]);
-    } catch (err) {
-      console.warn('Fallo al llamar /api/analyze-image, usando dictamen de respaldo:', err);
-      setIsBotTyping(false);
-      const fallbackMsg: MessageItem = {
-        id: `bot-vision-fallback-${Date.now()}`,
-        sender: 'bot',
-        agentTag: '🌿 Agente Agrónomo IA',
-        text: '📸 Muestra de campo recibida con éxito:\n\n• Parámetros físicos: Coloración uniforme y consistencia apta para acopio en el Tec.\n• Estado fitosanitario: 0% broca aparente, humedad estimada en rango de 11.4%.\n• Dictamen: Aprobado para emisión de Pasaporte Digital en Stellar.',
-        time: 'Ahora',
-        card: { type: 'dictamen_stellar' }
-      };
-      setAssistantMessages((prev) => [...prev, fallbackMsg]);
+      texto = data.analysis;
+    } catch {
+      console.warn('No se pudo analizar la foto');
     }
+    setIsBotTyping(false);
+    setAssistantMessages((prev) => [
+      ...prev,
+      { id: `bot-vision-${Date.now()}`, sender: 'bot', agentTag: 'Asistente Yucu', text: texto, time: 'Ahora' },
+    ]);
   };
 
   const handleCaptureRealPhoto = () => {
@@ -1035,42 +1016,22 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
 
     let photoUrl = 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=600&auto=format&fit=crop&q=80';
     let photoTitle = 'Muestra de cerezas de café (Parcela El Mirador)';
-    let analysisAgent = '🌿 Agente Agrónomo IA';
-    let analysisText = '';
-    let cardType: BotCardType = 'dictamen_stellar';
 
     if (photoType === 'cereza') {
       photoUrl = 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&auto=format&fit=crop&q=80';
       photoTitle = 'Foto de cerezas maduras cosechadas en San Mateo Peñasco';
-      analysisText =
-        '🌿 Análisis de Calidad Espectral IA completado:\n\n• Variedad identificada: Arábica Typica Pluma\n• Índice de maduración: 94.2% (Grado óptimo para especialidad)\n• Defectos visuales: 0% broca, sin picaduras de insecto\n• Recomendación técnica: Proceder al despulpado y fermentación anaeróbica controlada antes de las 18:00 hrs.\n\nHe generado el pre-dictamen normativo listo para sellar en Stellar:';
-      cardType = 'dictamen_stellar';
     } else if (photoType === 'pergamino') {
       photoUrl = 'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?w=600&auto=format&fit=crop&q=80';
       photoTitle = 'Foto de café pergamino lavado en camas de secado solar';
-      analysisText =
-        '☀️ Análisis de Secado y Humedad IA:\n\n• Humedad estimada por reflectancia: 11.4% (Rango ideal Norma Mexicana 10%-12%)\n• Color de pergamino: Uniforme, blanco hueso limpio\n• Olor / Fermento: Limpio, libre de moho\n• Conclusión: Lote listo para embolsar en sacos GrainPro y entregar al Centro de Acopio Tlaxiaco.';
-      cardType = 'lote_registro';
     } else if (photoType === 'pulque') {
       photoUrl = 'https://images.unsplash.com/photo-1546853020-ca4909aef454?w=600&auto=format&fit=crop&q=80';
       photoTitle = 'Muestra de Pulque Tradicional de Maguey en Tinacal Comunitario';
-      analysisAgent = '🏺 Agente Comunitario de Pulque y Tradición';
-      analysisText =
-        '🏺 Diagnóstico Tradicional y Físico IA:\n\n• Producto identificado: Pulque Blanco 100% natural de maguey mixteco (Agave salmiana).\n• Fermentación en tinacal: Grado óptimo, consistencia lechosa natural, libre de azúcar o adulterantes.\n• Aprobación comunal: Calidad avalada para venta directa sin intermediarios a $45/litro.\n• Pasaporte Digital: Generado y listo para registro de lote:';
-      cardType = 'lote_registro';
     } else if (photoType === 'miel') {
       photoUrl = 'https://lh3.googleusercontent.com/aida-public/AB6AXuA8ZBROS9VsAw7NHM5L1DmOrsjS5_bgY5WUAX2CWi4t5af2aINWReGNta7MhraFl1vMglwJfhe52szbMFK3zJCSVdtzGS8Wxk4FAPcGg0ryh6r5SO--xklxpgEP7fXFnRFHhG28vL6IwUl3qW6cFysfAyubAB0o5lspYGGWJSMCYFqxBvweNm6W2qlz6HlxvvKjRiSwLsfBYXxK7Cv3WSoPy77qwwVCiEOx_s0cTXnQKPYnYNHr48piLg';
       photoTitle = 'Muestra de Miel Pura de Abeja de la Mixteca';
-      analysisAgent = '🍯 Agente Apícola y Agroecológico Tec';
-      analysisText =
-        '🍯 Verificación de Producto IA completada:\n\n• ¡Atención paisano! Esta fotografía NO corresponde a café; se identifica con 99% de certeza como Miel de Abeja 100% pura en frasco.\n• Pureza y densidad: Excelente consistencia ámbar, sin adulteración ni separación de fases.\n• Humedad estimada: 18.2% (Cumple norma de referencia mexicana de Miel NMX-F-036).\n• Recomendación: Para café, sube una foto de grano pergamino o cereza. Para comercializar esta miel con precio justo comunal, la vinculamos a la Vitrina Apícola:';
-      cardType = 'producto_vitrina';
     } else {
       photoUrl = 'https://images.unsplash.com/photo-1524350876685-274059332603?w=600&auto=format&fit=crop&q=80';
       photoTitle = 'Muestra foliar para diagnóstico fitosanitario';
-      analysisText =
-        '🔬 Diagnóstico Fitosanitario de Hojas:\n\n• Detección de Roya del cafeto (Hemileia vastatrix): Grado 0 (Sano / Negativo)\n• Signos de minador: Negativo\n• Recomendación de nutrición: Aplicar biofertilizante foliar a base de biol de ceniza y melaza para reforzar floración.';
-      cardType = 'trazabilidad_pasaporte';
     }
 
     // 1. Add User Photo message
@@ -1086,7 +1047,7 @@ export const ChatScreen: React.FC<ChatScreenProps> = ({
     setAssistantMessages((prev) => [...prev, userPhotoMsg]);
 
     // 2. Dispatch Bot Analysis with Card
-    dispatchSimulatedBotReply(analysisAgent, analysisText, { type: cardType }, undefined, 1400);
+    dispatchSimulatedBotReply('Asistente Yucu (simulado)', 'Ejemplo simulado: no se analizó ninguna foto.', undefined, undefined, 1400);
   };
 
   // Real Audio Recording with Web Speech API and Gemini Transcription
