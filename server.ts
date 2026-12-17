@@ -1,3 +1,4 @@
+import { transcribeRoutes } from "./src/server/routes/transcribe";
 import { chatRoutes } from "./src/server/routes/chat";
 import express, { Request, Response } from "express";
 import path from "path";
@@ -287,79 +288,7 @@ Si la imagen no permite estimar un valor con honestidad, usa null. No inventes c
 });
 
 // Endpoint to transcribe audio using Gemini 3.8 Flash multimodal audio
-app.post("/api/transcribe-audio", async (req: Request, res: Response) => {
-  try {
-    const { audioBase64, mimeType = "audio/webm", prompt } = req.body;
-
-    if (!audioBase64) {
-      return res.status(400).json({ error: "Audio no proporcionado." });
-    }
-
-    const ai = getGeminiClient();
-
-    // Robustly extract pure base64 payload regardless of codec parameters in data URL
-    const cleanBase64 = audioBase64.includes(",")
-      ? audioBase64.split(",")[1]
-      : audioBase64.replace(/^data:[^,]+,/, "").replace(/^data:audio\/[^;]+;base64,/, "");
-
-    // Sanitize MIME type for Gemini API (strip codecs parameter like ;codecs=opus)
-    let sanitizedMime = "audio/webm";
-    if (typeof mimeType === "string" && mimeType) {
-      const baseMime = mimeType.split(";")[0].trim().toLowerCase();
-      if (baseMime.includes("webm")) sanitizedMime = "audio/webm";
-      else if (baseMime.includes("mp4") || baseMime.includes("m4a") || baseMime.includes("aac")) sanitizedMime = "audio/mp4";
-      else if (baseMime.includes("ogg")) sanitizedMime = "audio/ogg";
-      else if (baseMime.includes("wav")) sanitizedMime = "audio/wav";
-      else sanitizedMime = baseMime;
-    }
-
-    if (!ai) {
-      return res.json({
-        transcript: "Reporte de voz verificado: Audio recibido con éxito en la plataforma comunitaria Yucu.",
-        detectedLanguage: "es",
-        isSimulated: true,
-      });
-    }
-
-    const response = await ai.models.generateContent({
-      model: "gemini-3.8-flash",
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text:
-                prompt ||
-                "Transcribe con precisión y fidelidad el audio proporcionado en español. Si contiene nombres o términos de la Mixteca oaxaqueña o palabras en Tu'un Savi, consérvalas fielmente. Responde únicamente con el texto exacto transcrito, sin añadir comillas, introducciones ni explicaciones.",
-            },
-            {
-              inlineData: {
-                data: cleanBase64,
-                mimeType: sanitizedMime,
-              },
-            },
-          ],
-        },
-      ],
-      config: {
-        temperature: 0.1,
-      },
-    });
-
-    const transcript = response.text?.trim() || "";
-    return res.json({
-      transcript,
-      isRealAI: true,
-    });
-  } catch (error: any) {
-    console.warn("Fallo en transcripción de audio con Gemini:", error?.message);
-    return res.status(200).json({
-      transcript: "",
-      error: error?.message,
-      isSimulated: true,
-    });
-  }
-});
+app.use("/api/transcribe-audio", transcribeRoutes);
 
 // Rutas /api/v1/* (#106): viven en src/server/routes/legacy.ts
 app.use("/api/v1", legacyRoutes);
@@ -408,4 +337,5 @@ process.on("unhandledRejection", (reason) => {
   console.error("Process unhandled rejection:", reason);
 });
 
-startServer();
+export { app };
+if (process.env.NODE_ENV !== "test") startServer();
