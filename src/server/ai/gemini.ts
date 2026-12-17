@@ -1,3 +1,4 @@
+import { LISTAS } from "./lotLists";
 import { GoogleGenAI, Type } from "@google/genai";
 import type { AiProvider } from "./types";
 
@@ -55,6 +56,27 @@ export const geminiProvider: AiProvider = {
       });
       const text = response.text?.trim();
       return text ? { ok: true, data: text, source: "gemini" } : { ok: false, code: "AI_FAILED" };
+    } catch {
+      return { ok: false, code: "AI_FAILED" };
+    }
+  },
+
+  async extractLot(texto) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) return { ok: false, code: "AI_NOT_CONFIGURED" };
+    try {
+      const response = await new GoogleGenAI({ apiKey }).models.generateContent({
+        model: "gemini-3.8-flash",
+        contents: texto,
+        config: {
+          temperature: 0,
+          responseMimeType: "application/json",
+          systemInstruction:
+            "Extrae category, variety, location y volumeRange usando solo estas listas: " +
+            JSON.stringify(LISTAS) + ". Si un dato no está claro, omítelo. No adivines ni incluyas nombres de personas.",
+        },
+      });
+      return { ok: true, data: JSON.parse(response.text || "{}"), source: "gemini" };
     } catch {
       return { ok: false, code: "AI_FAILED" };
     }
