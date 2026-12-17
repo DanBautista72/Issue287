@@ -37,4 +37,26 @@ export const geminiProvider: AiProvider = {
       return { ok: false, code: "AI_FAILED" };
     }
   },
+
+  async chat(mensajes) {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) return { ok: false, code: "AI_NOT_CONFIGURED" };
+    try {
+      const response = await new GoogleGenAI({ apiKey }).models.generateContent({
+        model: "gemini-3.8-flash",
+        contents: mensajes.map((m) => ({ role: m.sender === "user" ? "user" : "model", parts: [{ text: m.text }] })),
+        config: {
+          temperature: 0.2,
+          systemInstruction:
+            "Eres el asistente de Yucu para productores de la Mixteca. Habla de usted, claro y breve. " +
+            "Nunca inventes precios, saldos, certificaciones, aprobaciones ni servicios. Si no sabes algo, dilo. " +
+            "No registras, firmas ni emites nada: solo ayudas a prepararlo.",
+        },
+      });
+      const text = response.text?.trim();
+      return text ? { ok: true, data: text, source: "gemini" } : { ok: false, code: "AI_FAILED" };
+    } catch {
+      return { ok: false, code: "AI_FAILED" };
+    }
+  },
 };

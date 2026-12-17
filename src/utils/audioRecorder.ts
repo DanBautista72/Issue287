@@ -1,3 +1,4 @@
+import { httpAssistant } from '../core/assistant/AssistantPort';
 // Audio Recording and Speech-to-Text Utility for Yucu
 // Supports MediaRecorder, Web Speech API (webkitSpeechRecognition) and Gemini backend transcription
 
@@ -247,20 +248,8 @@ export async function startAudioRecording(
           // If client-side SpeechRecognition didn't capture text, transcribe via Gemini server endpoint
           if (!finalTranscript.trim() && base64Audio && base64Audio.length > 100) {
             try {
-              const res = await fetch('/api/transcribe-audio', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  audioBase64: base64Audio,
-                  mimeType: actualMimeType,
-                }),
-              });
-              if (res.ok) {
-                const data = await res.json();
-                if (data.transcript) {
-                  finalTranscript = data.transcript;
-                }
-              }
+              const data = await httpAssistant.transcribe(base64Audio, actualMimeType);
+              finalTranscript = data.transcript;
             } catch (err) {
               console.warn('Fallo transcripción server:', err);
             }

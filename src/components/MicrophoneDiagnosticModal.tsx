@@ -1,3 +1,4 @@
+import { httpAssistant, NO_TE_ESCUCHE } from '../core/assistant/AssistantPort';
 import React, { useState, useEffect, useRef } from 'react';
 import {
   startAudioRecording,
@@ -126,25 +127,10 @@ export const MicrophoneDiagnosticModal: React.FC<MicrophoneDiagnosticModalProps>
     setErrorMessage(null);
 
     try {
-      const res = await fetch('/api/transcribe-audio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          audioBase64: testResult.base64Audio,
-          mimeType: testResult.audioBlob.type || 'audio/webm'
-        })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setAiTranscript(
-          data.transcript || 'Audio procesado, pero no se detectaron palabras audibles.'
-        );
-      } else {
-        setErrorMessage('El servidor no pudo procesar la transcripción del audio.');
-      }
-    } catch (err: any) {
-      setErrorMessage('Error de conexión con el servicio de transcripción.');
+      const data = await httpAssistant.transcribe(testResult.base64Audio, testResult.audioBlob.type || 'audio/webm');
+      setAiTranscript(data.transcript);
+    } catch {
+      setErrorMessage(NO_TE_ESCUCHE);
     } finally {
       setIsAiTranscribing(false);
     }

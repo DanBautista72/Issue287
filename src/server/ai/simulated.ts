@@ -8,4 +8,7 @@ export const simulatedProvider: AiProvider = {
       source: "simulated",
     };
   },
+  async chat() {
+    return { ok: true, data: "Respuesta de ejemplo (simulada).", source: "simulated" };
+  },
 };

@@ -12,4 +12,5 @@ export interface AudioInput {
 
 export interface AiProvider {
   transcribe(audio: AudioInput): Promise<AiResult<{ text: string; language: string }>>;
+  chat(mensajes: { sender: string; text: string }[]): Promise<AiResult<string>>;
 }
